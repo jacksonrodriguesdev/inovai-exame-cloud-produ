@@ -1,10 +1,11 @@
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
-// CORS headers para aceitar chamadas vindas do Mercado Pago
+// No escopo do arquivo (topo): CORS padrão
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-env",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
 };
 
 serve(async (req) => {
@@ -14,12 +15,25 @@ serve(async (req) => {
   }
 
   try {
-    const mpAccessToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
-    if (!mpAccessToken) {
+    // Ajuste: aceitar seus secrets personalizados e manter fallbacks
+    let MERCADOPAGO_ACCESS_TOKEN =
+      // Prioriza produção (webhook geralmente roda em produção)
+      Deno.env.get('PRODUÇÃO_DE_TOKEN_DE_ACESSO_MERCADOPAGO') || // com acento
+      Deno.env.get('PRODUCAO_DE_TOKEN_DE_ACESSO_MERCADOPAGO') ||  // sem acento
+      Deno.env.get('MERCADOPAGO_ACCESS_TOKEN') ||
+      Deno.env.get('MERCADOPAGO_ACCESS_TOKEN_PRODUCTION') ||
+      Deno.env.get('MERCADOPAGO_ACCESS_TOKEN_PRODUCAO') ||
+      Deno.env.get('APP_USR_ACCESS_TOKEN_PRODUCTION') ||
+      // Fallbacks de teste
+      Deno.env.get('MERCADOPAGO_ACCESS_TOKEN_TEST') ||
+      Deno.env.get('TESTE_DE_TOKEN_DE_ACESSO_DO_MERCADOPAGO') ||
+      Deno.env.get('APP_USR_ACCESS_TOKEN');
+    
+    if (!MERCADOPAGO_ACCESS_TOKEN) {
       console.error("MERCADOPAGO_ACCESS_TOKEN não configurado.");
-      return new Response("Access token não configurado", {
+      return new Response(JSON.stringify({ error: "MERCADOPAGO_ACCESS_TOKEN não configurado." }), {
         status: 500,
-        headers: corsHeaders,
+        headers: { "Content-Type": "application/json" },
       });
     }
 
@@ -55,25 +69,26 @@ serve(async (req) => {
       } else if (paymentData.status === "pending") {
         novoStatus = "pendente";
       } else {
-        novoStatus = "vencida";
+        novoStatus = "expirada";
       }
 
       // A referência externa contém os dados do plano
       let referenceData;
       try {
         referenceData = JSON.parse(paymentData.external_reference || "{}");
-      } catch (e) {
-        // Fallback para formato antigo (só clinicaId)
-        referenceData = { clinicaId: paymentData.external_reference };
+      } catch (_) {
+        referenceData = {};
       }
 
       const { 
         clinicaId, 
-        planoId, 
+        tipo_plano = "basico",
         periodoMeses = 1, 
-        valorFinal = 250.00,
-        valorOriginal = 250.00,
-        percentualDesconto = 0.00
+        valorFinal = 300.00,
+        valorOriginal = 300.00,
+        percentualDesconto = 0.00,
+        limite_funcionarios: limiteFuncRef,
+        limite_exames_mensais: limiteExamesRef
       } = referenceData;
 
       if (!clinicaId) {
@@ -105,32 +120,46 @@ serve(async (req) => {
 
       // Calcular data de início e próximo pagamento
       const hoje = new Date();
-      const dataInicio = hoje.toISOString().split("T")[0]; // 'YYYY-MM-DD'
-      
+      const dataInicio = hoje.toISOString().split("T")[0];
+
+      // Fallback local (alinhado com o seed do banco)
+      const FALLBACK: Record<string, { limite_funcionarios: number; limite_exames_mensais: number; valor_base: number }> = {
+        basico:       { limite_funcionarios: 4,  limite_exames_mensais: 100, valor_base: 300 },
+        profissional: { limite_funcionarios: 4,  limite_exames_mensais: 200, valor_base: 490 },
+        premium:      { limite_funcionarios: 10, limite_exames_mensais: 500, valor_base: 690 },
+      };
+      const fallback = FALLBACK[tipo_plano] || FALLBACK.basico;
+
+      const periodo = Number(periodoMeses) || 1;
+      const valorOrigNum = Number(valorOriginal) || 0;
+      const valorFinalNum = Number(valorFinal) || 0;
+      const monthlyBaseCalc = valorOrigNum > 0 && periodo > 0
+        ? Math.round((valorOrigNum / periodo) * 100) / 100
+        : fallback.valor_base;
+
+      // Monta payload
       let updatePayload: Record<string, any> = {
         status: novoStatus,
-        periodo_meses: periodoMeses,
-        valor: valorFinal,
-        valor_original: valorOriginal,
-        percentual_desconto: percentualDesconto,
-        data_inicio: dataInicio,
+        valor: valorFinalNum,
+        valor_base: monthlyBaseCalc,
+        percentual_desconto: Number(percentualDesconto) || 0,
+        periodo_meses: periodo,
+        tipo_plano,
         updated_at: new Date().toISOString(),
       };
 
       if (novoStatus === "ativa") {
-        // Calcular próximo pagamento baseado no período exato
         const proximoPagamento = new Date(dataInicio);
-        proximoPagamento.setMonth(proximoPagamento.getMonth() + periodoMeses);
-        
-        // Sempre 30 dias após pagamento bem-sucedido
+        proximoPagamento.setMonth(proximoPagamento.getMonth() + periodo);
+
         updatePayload.dias_restantes = 30;
         updatePayload.proximo_pagamento = proximoPagamento.toISOString().split("T")[0];
-        updatePayload.tipo_plano = referenceData.tipo_plano || 'basico';
-        updatePayload.limite_funcionarios = referenceData.limite_funcionarios || 4;
-        updatePayload.limite_medicos = referenceData.limite_medicos || 8;
+        updatePayload.limite_funcionarios   = (typeof limiteFuncRef === "number") ? limiteFuncRef : fallback.limite_funcionarios;
+        updatePayload.limite_exames_mensais = (typeof limiteExamesRef === "number") ? limiteExamesRef : fallback.limite_exames_mensais;
+        updatePayload.exames_uploads_consumidos = 0;
       }
 
-      // Se não existe assinatura ainda, criar
+      // Inserir/atualizar assinatura
       if (!assinatura) {
         const { error: insertErr } = await supabase
           .from("assinaturas")
@@ -143,7 +172,7 @@ serve(async (req) => {
           console.error("Erro ao inserir assinatura", insertErr);
           return new Response("Erro ao salvar assinatura", { status: 500, headers: corsHeaders });
         }
-        console.log("Assinatura criada para a clínica", clinicaId, "status:", novoStatus, "período:", periodoMeses, "meses");
+        console.log("Assinatura criada para a clínica", clinicaId, "status:", novoStatus, "período:", periodo, "meses");
       } else {
         // Atualizar assinatura existente
         const { error: updateErr } = await supabase
@@ -154,7 +183,7 @@ serve(async (req) => {
           console.error("Erro ao atualizar assinatura", updateErr);
           return new Response("Erro ao atualizar assinatura", { status: 500, headers: corsHeaders });
         }
-        console.log("Assinatura atualizada para clínica", clinicaId, "para status:", novoStatus, "período:", periodoMeses, "meses");
+        console.log("Assinatura atualizada para clínica", clinicaId, "para status:", novoStatus, "período:", periodo, "meses");
       }
 
       return new Response("Notificação processada", { status: 200, headers: corsHeaders });
@@ -166,4 +195,10 @@ serve(async (req) => {
     console.error("Erro no webhook do Mercado Pago", e);
     return new Response("Erro interno", { status: 500, headers: corsHeaders });
   }
+});
+
+// Ao retornar (sucesso/erro), sempre inclua os headers
+return new Response(JSON.stringify({ ok: true }), {
+  status: 200,
+  headers: { ...corsHeaders, "Content-Type": "application/json" }
 });

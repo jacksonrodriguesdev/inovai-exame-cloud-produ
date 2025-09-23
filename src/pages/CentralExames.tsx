@@ -9,6 +9,9 @@ import ExamsDashboard from "@/components/exames/ExamsDashboard";
 // ExamsFilters removed for simplified exam module
 import ExamsTable from "@/components/exames/ExamsTable";
 import ExameViewModal from "@/components/ExameViewModal";   // << novo import
+import { useClinica } from '@/hooks/useClinica';
+import { SINGLE_CLINIC_ID } from '@/config/singleTenant';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface Exame {
   id: string;
@@ -50,10 +53,11 @@ const CentralExames = () => {
     convenio: 'todos'
   });
   const { toast } = useToast();
+  const { clinica } = useClinica(); // <<< ADICIONADO: evita 'clinica is not defined'
 
   useEffect(() => {
     fetchExames();
-  }, []);
+  }, [clinica?.id, SINGLE_CLINIC_ID]);
 
   useEffect(() => {
     applyFilters();
@@ -92,7 +96,11 @@ const CentralExames = () => {
 
     // Filtro por status
     if (filtros.status !== 'todos') {
-      filtered = filtered.filter(exame => exame.status === filtros.status);
+      filtered = filtered.filter(exame =>
+        (exame.status || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '') === filtros.status
+      );
     }
 
     // Filtro por médico
@@ -114,15 +122,22 @@ const CentralExames = () => {
 
   const fetchExames = async () => {
     try {
-      console.log('Buscando exames...');
+      setLoading(true);
+
+      const clinicId = SINGLE_CLINIC_ID || clinica?.id;
+      if (!clinicId) {
+        // Aguarda clinica estar disponível; não encerra o loading aqui
+        return;
+      }
 
       const { data, error } = await supabase
         .from('exames')
         .select(`
           *,
-          pacientes!inner(nome)
+          pacientes(nome)
         `)
-        .eq('clinica_id', '00000000-0000-0000-0000-000000000001')
+        .eq('clinica_id', clinicId)
+        .in('status', ['pendente', 'concluido', 'concluído'])
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -130,11 +145,8 @@ const CentralExames = () => {
         throw error;
       }
 
-      console.log('Exames encontrados:', data);
-
-      // Remove o campo 'pacientes' que vem do join e adiciona 'paciente_nome'
       const examesWithNames: Exame[] = (data ?? []).map((exame: any) => {
-        const { pacientes, ...rest } = exame;   // <— descarta pacientes
+        const { pacientes, ...rest } = exame;
         return {
           ...rest,
           paciente_nome: pacientes?.nome || 'Paciente não encontrado',
@@ -143,17 +155,12 @@ const CentralExames = () => {
 
       setExames(examesWithNames);
       setFilteredExames(examesWithNames);
-      
-      toast({
-        title: "Sucesso",
-        description: `${examesWithNames.length} exames carregados com sucesso`,
-      });
     } catch (error) {
-      console.error('Erro ao buscar exames:', error);
+      console.error('Erro ao carregar exames:', error);
       toast({
-        title: "Erro",
-        description: "Erro ao carregar exames. Verifique sua conexão.",
-        variant: "destructive"
+        title: 'Erro',
+        description: 'Não foi possível carregar os exames.',
+        variant: 'destructive',
       });
     } finally {
       setLoading(false);
@@ -163,6 +170,12 @@ const CentralExames = () => {
   const handleAddExame = () => {
     console.log('Abrindo modal para adicionar exame');
     setSelectedExame(null);
+    setIsModalOpen(true);
+  };
+
+  const handleEditExame = (exame: Exame) => {
+    console.log('Abrindo modal para editar exame:', exame.id);
+    setSelectedExame(exame);
     setIsModalOpen(true);
   };
 
@@ -217,21 +230,37 @@ const CentralExames = () => {
             <p className="text-muted-foreground">Controle completo de todos os exames da clínica</p>
           </div>
         </div>
-        <Button onClick={handleAddExame} className="flex items-center space-x-2">
-          <Plus className="h-4 w-4" />
-          <span>Novo Exame</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          {/* Filtro de Status (apenas pendente/concluído) */}
+          <Select
+            value={filtros.status}
+            onValueChange={(value) => setFiltros((f) => ({ ...f, status: value }))}
+          >
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Filtrar status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos</SelectItem>
+              <SelectItem value="pendente">Pendentes</SelectItem>
+              <SelectItem value="concluido">Concluídos</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button onClick={handleAddExame} className="flex items-center space-x-2">
+            <Plus className="h-4 w-4" />
+            <span>Novo Exame</span>
+          </Button>
+        </div>
       </div>
 
       {/* Dashboard de Métricas */}
       <ExamsDashboard exames={exames} />
 
-      {/* Filtros removed for simplified exam module */}
-
       {/* Tabela/Cards de Exames */}
       <ExamsTable 
         exames={filteredExames}
         onViewExame={handleViewExame}
+        onEditExame={handleEditExame}
         loading={loading}
       />
 

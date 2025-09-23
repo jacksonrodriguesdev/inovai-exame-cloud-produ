@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClinica } from "@/hooks/useClinica";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { getPatientAvatar } from "@/utils/getPatientAvatar";
+import { SINGLE_CLINIC_ID } from "@/config/singleTenant";
 
 const getGenderColor = (genero: string | null): string => {
   if (!genero) return "bg-gray-300";
@@ -14,32 +15,52 @@ const getGenderColor = (genero: string | null): string => {
   return "bg-gray-300";
 };
 
-const UltimosPacientes = () => {
+function UltimosPacientes() {
   const { CLINICA_ID } = useClinica();
   const [pacientes, setPacientes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Calcula idade a partir de data_nascimento (igual à página Pacientes, porém exibindo no card)
+  const calculateAge = (birthDate?: string | null) => {
+    if (!birthDate) return null;
+    const birth = new Date(birthDate);
+    if (isNaN(birth.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+    return age;
+  };
+
   useEffect(() => {
     const fetchPacientes = async () => {
       setLoading(true);
-      if (!CLINICA_ID) {
-        setPacientes([]);
+      try {
+        const resolvedClinicaId = SINGLE_CLINIC_ID ?? CLINICA_ID;
+        if (!resolvedClinicaId) {
+          setPacientes([]);
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from("pacientes")
+          // carregar apenas os campos necessários para nome, idade (via data_nascimento) e cpf
+          .select("id, nome, cpf, data_nascimento, created_at")
+          .eq("clinica_id", resolvedClinicaId)
+          .order("created_at", { ascending: false })
+          .limit(10);
+
+        if (error) {
+          console.error("[UltimosPacientes] Erro ao buscar pacientes:", error);
+          setPacientes([]);
+        } else {
+          setPacientes(data || []);
+        }
+      } finally {
         setLoading(false);
-        return;
       }
-      const { data, error } = await supabase
-        .from("pacientes")
-        .select("id, nome, created_at, idade, genero, cidade, foto_perfil_url")
-        .eq("clinica_id", CLINICA_ID)
-        .order("created_at", { ascending: false })
-        .limit(10);
-      if (error) {
-        setPacientes([]);
-      } else {
-        setPacientes(data || []);
-      }
-      setLoading(false);
     };
+
     fetchPacientes();
   }, [CLINICA_ID]);
 
@@ -58,60 +79,24 @@ const UltimosPacientes = () => {
           <div className="text-xs text-gray-400 p-6">Nenhum paciente encontrado.</div>
         ) : (
           <ul className="divide-y divide-blue-50 dark:divide-blue-950">
-            {pacientes.map((paciente, i) => (
-              <li
-                key={paciente.id}
-                className={`
-                  group flex items-start gap-3 px-4 py-3 sm:px-6 transition
-                  hover:bg-blue-50 dark:hover:bg-blue-950/60
-                  relative`}
-              >
-                <div className="flex-shrink-0 relative">
-                  <Avatar className={"w-10 h-10 rounded-xl shadow " + getGenderColor(paciente.genero)}>
-                    <AvatarImage
-                      src={getPatientAvatar({
-                        foto_perfil_url: paciente.foto_perfil_url,
-                        genero: paciente.genero,
-                        nome: paciente.nome
-                      })}
-                      alt={paciente.nome}
-                      className="object-cover"
-                    />
-                    <AvatarFallback>
-                      <User className="h-6 w-6 text-white" />
-                    </AvatarFallback>
-                    {i === 0 && (
-                      <span
-                        title="Novo!"
-                        className="absolute -top-2 -right-2 bg-yellow-300 text-yellow-800 rounded-full px-1.5 py-0.5 text-[10px] font-bold shadow border dark:border-yellow-400"
-                      >
-                        Novo
-                      </span>
-                    )}
-                  </Avatar>
+            {pacientes.map((paciente) => (
+              <li key={paciente.id} className="group flex items-start gap-3 px-4 py-3 sm:px-6 transition hover:bg-blue-50 dark:hover:bg-blue-950/60 relative">
+                <div className="flex-shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-gray-200 flex items-center justify-center">
+                    <User className="h-6 w-6 text-gray-600" />
+                  </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                       {paciente.nome}
                     </span>
-                    {paciente.genero && (
-                      <span
-                        className="px-2 rounded-full text-xs font-medium"
-                        style={{
-                          background: paciente.genero?.toLowerCase() === "masculino" ? "#DBEAFE" :
-                            paciente.genero?.toLowerCase() === "feminino" ? "#FCE7F3" : "#DCFCE7",
-                          color: paciente.genero?.toLowerCase() === "masculino" ? "#1E40AF" :
-                            paciente.genero?.toLowerCase() === "feminino" ? "#BE185D" : "#166534"
-                        }}
-                      >
-                        {paciente.genero}
-                      </span>
-                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs mt-0.5 text-gray-500 dark:text-gray-400">
-                    {paciente.idade ? <span>{paciente.idade} anos</span> : null}
-                    {paciente.cidade ? <span className="truncate">· {paciente.cidade}</span> : null}
+                    {calculateAge(paciente.data_nascimento) !== null ? (
+                      <span>{calculateAge(paciente.data_nascimento)} anos</span>
+                    ) : null}
+                    {paciente.cpf ? <span className="truncate">· CPF: {paciente.cpf}</span> : null}
                   </div>
                 </div>
                 <div className="flex flex-col items-end min-w-[72px] ml-2">

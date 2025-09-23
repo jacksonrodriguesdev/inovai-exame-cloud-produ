@@ -27,88 +27,54 @@ serve(async (req) => {
       .eq('clinica_id', clinicaId)
       .single()
 
-    if (error) {
-      // No subscription found
-      return new Response(
-        JSON.stringify({ 
-          subscription: null, 
-          status: 'inactive',
-          dias_restantes: 0 
-        }),
-        {
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: 200,
-        },
-      )
+    if (error || !assinatura) {
+      return new Response(JSON.stringify({
+        subscription: null,
+        status: 'inactive',
+        dias_restantes: 0
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
+      })
     }
 
-    // Check with Stripe if subscription exists
-    if (assinatura.stripe_subscription_id) {
-      const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
-        apiVersion: '2022-11-15',
-      })
+    // NOVO: calcular dias_restantes por proximo_pagamento e atualizar status se venceu
+    let diasRestantes = 0
+    let novoStatus = assinatura.status
 
-      try {
-        const subscription = await stripe.subscriptions.retrieve(assinatura.stripe_subscription_id)
-        
-        // Update database with current status
-        const status = subscription.status === 'active' ? 'ativa' : 'inativa'
-        const proximoPagamento = subscription.current_period_end ? 
-          new Date(subscription.current_period_end * 1000).toISOString().split('T')[0] : null
-
-        // Calculate days remaining
-        let diasRestantes = 0
-        if (proximoPagamento) {
-          const hoje = new Date()
-          const dataProximoPagamento = new Date(proximoPagamento)
-          diasRestantes = Math.max(0, Math.ceil((dataProximoPagamento.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24)))
-        }
-
-        // Update subscription in database
-        await supabase
-          .from('assinaturas')
-          .update({
-            status,
-            proximo_pagamento: proximoPagamento,
-            dias_restantes: diasRestantes,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', assinatura.id)
-
-        return new Response(
-          JSON.stringify({ 
-            subscription: {
-              ...assinatura,
-              status,
-              proximo_pagamento: proximoPagamento,
-              dias_restantes: diasRestantes
-            }
-          }),
-          {
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            status: 200,
-          },
-        )
-      } catch (stripeError) {
-        console.error('Stripe error:', stripeError)
-        // Return database data if Stripe fails
-        return new Response(
-          JSON.stringify({ subscription: assinatura }),
-          {
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            status: 200,
-          },
-        )
+    if (assinatura.proximo_pagamento) {
+      const hoje = new Date()
+      const dataProx = new Date(assinatura.proximo_pagamento)
+      const diffDays = Math.ceil((dataProx.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24))
+      diasRestantes = Math.max(0, diffDays)
+      // Se passou da data, expirar
+      if (diffDays <= 0) {
+        novoStatus = 'expirada'
       }
     }
 
-    return new Response(
-      JSON.stringify({ subscription: assinatura }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      },
-    )
+    // Atualiza se algo mudou
+    if (novoStatus !== assinatura.status || diasRestantes !== assinatura.dias_restantes) {
+      await supabase
+        .from('assinaturas')
+        .update({
+          status: novoStatus,
+          dias_restantes: diasRestantes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', assinatura.id)
+    }
+
+    return new Response(JSON.stringify({
+      subscription: {
+        ...assinatura,
+        status: novoStatus,
+        dias_restantes: diasRestantes,
+      }
+    }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 200,
+    })
   } catch (error) {
     console.error('Error checking subscription:', error)
     return new Response(

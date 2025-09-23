@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+// imports do componente AdminAccess
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,11 +17,7 @@ const AdminAccess = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  useEffect(() => {
-    fetchCodigoAdmin();
-  }, []);
-
-  const fetchCodigoAdmin = async () => {
+  const fetchCodigoAdmin = useCallback(async () => {
     try {
       const { data, error } = await (supabase as any)
         .from('configuracoes_clinica')
@@ -30,7 +27,6 @@ const AdminAccess = () => {
 
       if (error) {
         console.error('Erro ao buscar código admin:', error);
-        // Usar código padrão se não encontrar
         setCodigoCorreto('admin2024');
       } else {
         setCodigoCorreto(data.codigo_acesso_admin);
@@ -39,7 +35,11 @@ const AdminAccess = () => {
       console.error('Erro ao buscar código admin:', error);
       setCodigoCorreto('admin2024');
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchCodigoAdmin();
+  }, [fetchCodigoAdmin]);
 
   const handleAccessSubmit = (e: React.FormEvent) => {
     e.preventDefault();

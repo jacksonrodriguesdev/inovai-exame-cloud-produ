@@ -3,19 +3,32 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const SUPABASE_ANON =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string) ||
+  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string);
 
-if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-  throw new Error('Variáveis do Supabase ausentes. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env/.env.production');
+// Não lançar erro no bootstrap: apenas marcar a configuração e logar
+const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON);
+if (!isConfigured) {
+  console.error('[Supabase] Variáveis ausentes: defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (ou VITE_SUPABASE_PUBLISHABLE_KEY) no .env/.env.production');
 }
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    storage: localStorage,
-    persistSession: true,
-    autoRefreshToken: true,
-  }
-});
+export const supabase = isConfigured
+  ? createClient<Database>(SUPABASE_URL, SUPABASE_ANON, {
+      auth: {
+        storage: localStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+      }
+    })
+  : (new Proxy({} as Record<string, unknown>, {
+      get(_target, prop) {
+        console.error(`[Supabase] Tentativa de uso com env ausente. Acesso a: ${String(prop)}`);
+        throw new Error('Supabase não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (ou VITE_SUPABASE_PUBLISHABLE_KEY) e reinicie o servidor.');
+      }
+    }) as any);
+
+export const isSupabaseConfigured = isConfigured;

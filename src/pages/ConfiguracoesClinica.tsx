@@ -398,19 +398,30 @@ const ConfiguracoesClinica = () => {
         </div>
       </div>
 
-      {/* Aviso sobre migração das informações */}
-      <Card className="border-blue-200 bg-blue-50">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-2 text-blue-700 mb-2">
+      {/* Informações do Módulo de Exames */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            <h3 className="font-semibold">Informações da Clínica Migradas</h3>
+            Informações do Módulo de Exames
+          </CardTitle>
+          <CardDescription>
+            Visão geral de como utilizar o módulo e links úteis para a equipe e pacientes.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-gray-700 dark:text-gray-300">
+          <ul className="list-disc pl-5 space-y-2">
+            <li>Gestão de exames: crie, edite e acompanhe os exames pela tela “Exames” no menu lateral.</li>
+            <li>Envio de laudos: anexe PDFs e imagens diretamente no exame. O paciente acessa no Portal do Paciente com CPF e a senha do exame.</li>
+            <li>Acesso do colaborador: utilize o Portal do Funcionário para operar o módulo de exames.</li>
+            <li>Segurança: defina/atualize a senha do exame ao gerar o laudo e compartilhe com o paciente de forma segura.</li>
+          </ul>
+          <div className="rounded-md border border-gray-200 dark:border-gray-700 p-3 bg-gray-50 dark:bg-gray-900/30 text-gray-600 dark:text-gray-300">
+            Dica: os links diretos dos portais estão no card “Links de Portais da Clínica” mais abaixo.
           </div>
-          <p className="text-blue-600 text-sm">
-            As informações da clínica foram movidas para a página <strong>Perfil da Clínica</strong> para uma melhor organização. 
-            Você pode acessá-la através do menu lateral.
-          </p>
         </CardContent>
       </Card>
+
 
       {/* Configurações de Acesso */}
       <Card>

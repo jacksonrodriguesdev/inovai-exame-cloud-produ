@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
+import UltimosExames from "@/components/UltimosExames";
+import UltimosPacientes from "@/components/UltimosPacientes";
 
 interface DashboardStats {
   totalExames: number;
@@ -218,33 +220,10 @@ const ExamModuleDashboard = () => {
 
       {/* Recent Activity */}
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Exames Recentes</CardTitle>
-            <CardDescription>
-              Últimos exames registrados no sistema
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-center text-muted-foreground py-4">
-              Nenhum exame registrado ainda
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Pacientes Recentes</CardTitle>
-            <CardDescription>
-              Pacientes cadastrados recentemente
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-center text-muted-foreground py-4">
-              Nenhum paciente cadastrado ainda
-            </div>
-          </CardContent>
-        </Card>
+        {/* Mantém o card existente de Exames Recentes */}
+        <UltimosExames />
+        {/* Substitui o card de Pacientes Recentes pelo componente real */}
+        <UltimosPacientes />
       </div>
     </div>
   );

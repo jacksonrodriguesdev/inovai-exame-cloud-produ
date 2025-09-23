@@ -117,10 +117,10 @@ export const useClinica = () => {
       }
       
       console.log('Clínica atualizada com sucesso:', data);
-      console.log('UUID da clínica atualizada:', updatedClinica.id);
+      // Corrige: usar o retorno 'data' em vez de 'updatedClinica' (inexistente)
+      setClinica(data as Clinica);
+      console.log('UUID da clínica atualizada:', (data as any)?.id);
       console.log('=== FIM ATUALIZAÇÃO CLÍNICA ===');
-      
-      setClinica(updatedClinica);
       
       toast({
         title: "Sucesso!",

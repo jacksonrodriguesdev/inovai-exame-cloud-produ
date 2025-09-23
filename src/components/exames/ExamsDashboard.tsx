@@ -1,20 +1,40 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Calendar, Activity, Eye, CheckCircle, Clock, AlertCircle } from "lucide-react";
+import { FileText, Calendar, CheckCircle, Clock } from "lucide-react";
 
 interface ExamsDashboardProps {
   exames: any[];
 }
 
 const ExamsDashboard = ({ exames }: ExamsDashboardProps) => {
-  const today = new Date().toDateString();
-  
+  const todayStr = new Date().toLocaleDateString('pt-BR');
+
+  const isHoje = (data: any) => {
+    if (!data) return false;
+
+    // Caso comum: string "YYYY-MM-DD" (sem hora)
+    if (typeof data === 'string') {
+      const m = data.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        const d = parseInt(m[3], 10);
+        const localDate = new Date(y, mo, d); // cria como data local
+        return localDate.toLocaleDateString('pt-BR') === todayStr;
+      }
+    }
+
+    // Fallback: datas com hora/ISO
+    const dt = new Date(data);
+    return !isNaN(dt.getTime()) && dt.toLocaleDateString('pt-BR') === todayStr;
+  };
+
   const stats = {
     total: exames.length,
-    hoje: exames.filter(e => new Date(e.data_exame).toDateString() === today).length,
-    disponiveis: exames.filter(e => e.status === 'disponivel').length,
+    hoje: exames.filter(e => isHoje(e.data_exame)).length,
     pendentes: exames.filter(e => e.status === 'pendente').length,
-    entregues: exames.filter(e => e.status === 'entregue').length,
-    emAnalise: exames.filter(e => e.status === 'em_analise').length,
+    emAndamento: exames.filter(e => e.status === 'em_andamento').length,
+    concluidos: exames.filter(e => e.status === 'concluido').length,
+    cancelados: exames.filter(e => e.status === 'cancelado').length,
   };
 
   const dashboardCards = [
@@ -33,13 +53,6 @@ const ExamsDashboard = ({ exames }: ExamsDashboardProps) => {
       bgColor: "bg-green-50 dark:bg-green-950"
     },
     {
-      title: "Disponíveis",
-      value: stats.disponiveis,
-      icon: CheckCircle,
-      color: "text-emerald-600",
-      bgColor: "bg-emerald-50 dark:bg-emerald-950"
-    },
-    {
       title: "Pendentes",
       value: stats.pendentes,
       icon: Clock,
@@ -47,23 +60,16 @@ const ExamsDashboard = ({ exames }: ExamsDashboardProps) => {
       bgColor: "bg-yellow-50 dark:bg-yellow-950"
     },
     {
-      title: "Em Análise",
-      value: stats.emAnalise,
-      icon: AlertCircle,
-      color: "text-orange-600",
-      bgColor: "bg-orange-50 dark:bg-orange-950"
-    },
-    {
-      title: "Entregues",
-      value: stats.entregues,
-      icon: Eye,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50 dark:bg-purple-950"
+      title: "Concluídos",
+      value: stats.concluidos,
+      icon: CheckCircle,
+      color: "text-emerald-600",
+      bgColor: "bg-emerald-50 dark:bg-emerald-950"
     }
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
       {dashboardCards.map((card, index) => {
         const IconComponent = card.icon;
         return (

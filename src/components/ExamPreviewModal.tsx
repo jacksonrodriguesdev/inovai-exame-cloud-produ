@@ -45,9 +45,9 @@ const ExamPreviewModal = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'Disponível': return 'bg-green-100 text-green-800';
-      case 'Em análise': return 'bg-yellow-100 text-yellow-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'Disponível': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+      case 'Em análise': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
   };
 
@@ -101,9 +101,9 @@ const ExamPreviewModal = () => {
 
       {/* Modal completo */}
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto bg-slate-900 border-purple-500/30">
+        <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto bg-background border-border">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-white">
+            <DialogTitle className="flex items-center gap-2">
               <FileText className="h-6 w-6 text-purple-400" />
               Sistema de Exames - Demonstração
             </DialogTitle>
@@ -112,21 +112,21 @@ const ExamPreviewModal = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Lista de Exames */}
             <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-purple-300">Exames Recentes</h3>
+              <h3 className="text-lg font-semibold text-muted-foreground">Exames Recentes</h3>
               {examData.map((exam) => (
                 <div key={exam.id} 
-                     className={`bg-slate-800/50 rounded-xl p-4 border transition-all cursor-pointer hover:scale-105 ${
+                     className={`bg-card rounded-xl p-4 border transition-all cursor-pointer hover:scale-105 ${
                        selectedExam?.id === exam.id 
-                         ? 'border-purple-400 bg-purple-900/20' 
-                         : 'border-slate-700 hover:border-purple-500/50'
+                         ? 'border-purple-400'
+                         : 'border-border hover:border-purple-500/50'
                      }`}
                      onClick={() => setSelectedExam(exam)}>
                   <div className="flex items-start justify-between mb-3">
                     <div>
-                      <h4 className="font-semibold text-white">{exam.tipo}</h4>
+                      <h4 className="font-semibold text-foreground">{exam.tipo}</h4>
                       <div className="flex items-center gap-2 mt-1">
-                        <User className="h-4 w-4 text-gray-400" />
-                        <span className="text-gray-300 text-sm">{exam.paciente}</span>
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-muted-foreground text-sm">{exam.paciente}</span>
                       </div>
                     </div>
                     <Badge className={getStatusColor(exam.status)}>
@@ -135,7 +135,7 @@ const ExamPreviewModal = () => {
                   </div>
                   
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4 text-sm text-gray-400">
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
                       <div className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
                         <span>{new Date(exam.data).toLocaleDateString('pt-BR')}</span>
@@ -151,50 +151,50 @@ const ExamPreviewModal = () => {
             </div>
 
             {/* Detalhes do Exame Selecionado */}
-            <div className="bg-slate-800/30 rounded-xl p-6 border border-slate-700">
+            <div className="bg-card rounded-xl p-6 border border-border">
               {selectedExam ? (
                 <div className="space-y-6">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-bold text-white">{selectedExam.tipo}</h3>
+                    <h3 className="text-xl font-bold text-foreground">{selectedExam.tipo}</h3>
                     <Button
                       onClick={() => setSelectedExam(null)}
                       variant="ghost"
                       size="sm"
-                      className="text-gray-400 hover:text-white"
+                      className="text-muted-foreground hover:text-foreground"
                     >
                       <X className="h-4 w-4" />
                     </Button>
                   </div>
 
                   {/* Preview da imagem/documento */}
-                  <div className="bg-slate-900/50 rounded-lg p-4 text-center">
+                  <div className="rounded-lg p-4 text-center bg-muted">
                     <img 
                       src={selectedExam.preview} 
                       alt="Preview do exame"
                       className="w-full h-48 object-cover rounded-lg mb-4"
                     />
-                    <p className="text-purple-300 text-sm">Preview do documento</p>
+                    <p className="text-muted-foreground text-sm">Preview do documento</p>
                   </div>
 
                   {/* Informações detalhadas */}
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="text-sm text-gray-400">Paciente</label>
-                        <p className="text-white font-medium">{selectedExam.paciente}</p>
+                        <label className="text-sm text-muted-foreground">Paciente</label>
+                        <p className="text-foreground font-medium">{selectedExam.paciente}</p>
                       </div>
                       <div>
-                        <label className="text-sm text-gray-400">Data</label>
-                        <p className="text-white font-medium">
+                        <label className="text-sm text-muted-foreground">Data</label>
+                        <p className="text-foreground font-medium">
                           {new Date(selectedExam.data).toLocaleDateString('pt-BR')}
                         </p>
                       </div>
                       <div>
-                        <label className="text-sm text-gray-400">Médico</label>
-                        <p className="text-white font-medium">{selectedExam.medico}</p>
+                        <label className="text-sm text-muted-foreground">Médico</label>
+                        <p className="text-foreground font-medium">{selectedExam.medico}</p>
                       </div>
                       <div>
-                        <label className="text-sm text-gray-400">Status</label>
+                        <label className="text-sm text-muted-foreground">Status</label>
                         <Badge className={`${getStatusColor(selectedExam.status)} mt-1`}>
                           {selectedExam.status}
                         </Badge>
@@ -202,11 +202,11 @@ const ExamPreviewModal = () => {
                     </div>
 
                     <div className="flex gap-3 pt-4">
-                      <Button className="flex-1 bg-purple-600 hover:bg-purple-700">
+                      <Button className="flex-1">
                         <Eye className="h-4 w-4 mr-2" />
                         Visualizar Completo
                       </Button>
-                      <Button variant="outline" className="flex-1 border-purple-500 text-purple-300 hover:bg-purple-900/20">
+                      <Button variant="outline" className="flex-1">
                         <Download className="h-4 w-4 mr-2" />
                         Download
                       </Button>
@@ -215,8 +215,8 @@ const ExamPreviewModal = () => {
                 </div>
               ) : (
                 <div className="text-center py-12">
-                  <FileText className="h-16 w-16 text-gray-500 mx-auto mb-4" />
-                  <p className="text-gray-400">Selecione um exame para visualizar os detalhes</p>
+                  <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+                  <p className="text-muted-foreground">Selecione um exame para visualizar os detalhes</p>
                 </div>
               )}
             </div>

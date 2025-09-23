@@ -1,5 +1,5 @@
-import { Activity, Users, UserCheck, Settings, Home } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Activity, Users, UserCheck, Settings, Home, LogOut, CreditCard } from "lucide-react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import {
   Sidebar,
@@ -11,16 +11,37 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
+  SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { useFuncionarioAuth } from "@/hooks/useFuncionarioAuth";
 
 export function ExamModuleSidebar() {
   const location = useLocation();
   const currentPath = location.pathname;
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const { logout: clinicaLogout } = useAuth();
+  const { logout: funcionarioLogout } = useFuncionarioAuth();
 
   const isFuncionario =
     typeof window !== "undefined" &&
     localStorage.getItem("funcionario_logged") === "true";
+
+  const handleLogout = () => {
+    if (isFuncionario) {
+      funcionarioLogout?.();
+      toast({ title: "Logout realizado", description: "Você foi desconectado com sucesso" });
+      navigate("/funcionario-login");
+    } else {
+      clinicaLogout?.();
+      toast({ title: "Logout realizado", description: "Você foi desconectado com sucesso" });
+      navigate("/clinica-login");
+    }
+  };
 
   const sidebarItems = isFuncionario
     ? [
@@ -33,6 +54,7 @@ export function ExamModuleSidebar() {
         { title: "Central de Exames", url: "/central-exames", icon: Activity },
         { title: "Pacientes", url: "/pacientes", icon: Users },
         { title: "Funcionários", url: "/funcionarios", icon: UserCheck },
+        { title: "Pagamentos", url: "/pagamentos", icon: CreditCard },
         { title: "Configurações", url: "/configuracoes-clinica", icon: Settings },
       ];
 
@@ -72,6 +94,20 @@ export function ExamModuleSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter>
+        <div className="p-2">
+          <Button
+            onClick={handleLogout}
+            variant="outline"
+            size="sm"
+            className="w-full"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Sair</span>
+          </Button>
+        </div>
+      </SidebarFooter>
     </Sidebar>
   );
 }

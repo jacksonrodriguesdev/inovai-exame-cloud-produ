@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -17,6 +17,23 @@
     <meta name="twitter:image" content="https://somosinovai.com/wp-content/uploads/2025/05/inovicompleto.png" />
 
     <link rel="icon" href="/lovable-uploads/af8b54d0-88f1-4046-bf55-31a5d610c7b6.png" type="image/png">
+    <script>
+      (function() {
+        try {
+          const key = 'vite-ui-theme';
+          const saved = localStorage.getItem(key);
+          // Se não tiver preferência salva ou estiver 'dark', aplica dark por padrão
+          if (!saved || saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {
+          // fallback: manter escuro
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
   </head>
 
   <body>

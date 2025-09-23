@@ -12,7 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  Edit
 } from "lucide-react";
 import {
   Select,
@@ -25,10 +26,11 @@ import {
 interface ExamsTableProps {
   exames: any[];
   onViewExame: (exame: any) => void;
+  onEditExame: (exame: any) => void;
   loading?: boolean;
 }
 
-const ExamsTable = ({ exames, onViewExame, loading }: ExamsTableProps) => {
+const ExamsTable = ({ exames, onViewExame, onEditExame, loading }: ExamsTableProps) => {
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [selectedExames, setSelectedExames] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -84,14 +86,14 @@ const ExamsTable = ({ exames, onViewExame, loading }: ExamsTableProps) => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'disponivel':
-        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
       case 'pendente':
         return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300';
-      case 'em_analise':
-        return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300';
-      case 'entregue':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300';
+      case 'em_andamento':
+        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+      case 'concluido':
+        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
+      case 'cancelado':
+        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
     }
@@ -99,10 +101,10 @@ const ExamsTable = ({ exames, onViewExame, loading }: ExamsTableProps) => {
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case 'disponivel': return 'Disponível';
       case 'pendente': return 'Pendente';
-      case 'em_analise': return 'Em Análise';
-      case 'entregue': return 'Entregue';
+      case 'em_andamento': return 'Em andamento';
+      case 'concluido': return 'Concluído';
+      case 'cancelado': return 'Cancelado';
       default: return 'Indefinido';
     }
   };
@@ -200,7 +202,16 @@ const ExamsTable = ({ exames, onViewExame, loading }: ExamsTableProps) => {
                 <span className="truncate">{exame.arquivo_nome}</span>
               </div>
             )}
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onEditExame(exame)}
+                className="flex items-center space-x-2"
+              >
+                <Edit className="h-4 w-4" />
+                <span>Editar</span>
+              </Button>
               <Button
                 size="sm"
                 onClick={() => onViewExame(exame)}
@@ -297,6 +308,14 @@ const ExamsTable = ({ exames, onViewExame, loading }: ExamsTableProps) => {
                   )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onEditExame(exame)}
+                    className="mr-1"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

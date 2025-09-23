@@ -226,6 +226,11 @@ const SimpleExamModal = ({ isOpen, onClose, exam, onSuccess }: SimpleExamModalPr
                 <User className="h-4 w-4" />
                 Paciente
               </Label>
+              {exam?.paciente_nome && (
+                <div className="text-xs text-muted-foreground mb-2">
+                  Paciente selecionado: {exam.paciente_nome}
+                </div>
+              )}
               <Select
                 value={formData.paciente_id}
                 onValueChange={(value) => setFormData({ ...formData, paciente_id: value })}

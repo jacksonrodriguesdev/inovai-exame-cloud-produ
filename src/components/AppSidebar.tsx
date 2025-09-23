@@ -42,6 +42,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useFuncionarioAuth } from "@/hooks/useFuncionarioAuth";
+import { useAuth } from "@/hooks/useAuth";
+// import { CreditCard } from "lucide-react";
 
 export function AppSidebar() {
   const location = useLocation();
@@ -53,18 +56,38 @@ export function AppSidebar() {
   const [dashboardOpen, setDashboardOpen] = useState(
     location.pathname === '/dashboard' || location.pathname === '/dashboard-financeiro'
   );
+  const isFuncionario =
+    typeof window !== "undefined" &&
+    localStorage.getItem("funcionario_logged") === "true";
 
   const isDark = theme === 'dark';
   const toggleTheme = () => {
     setTheme(isDark ? 'light' : 'dark');
   };
 
+  const { logout: clinicaLogout } = useAuth();
+  const { logout: funcionarioLogout } = useFuncionarioAuth();
+
   const handleLogout = () => {
-    toast({
-      title: "Logout realizado",
-      description: "Até logo!",
-    });
-    navigate('/');
+    const isFuncionario =
+      typeof window !== "undefined" &&
+      localStorage.getItem("funcionario_logged") === "true";
+
+    if (isFuncionario) {
+      funcionarioLogout?.();
+      toast({
+        title: "Logout realizado",
+        description: "Até logo!",
+      });
+      navigate("/funcionario-login");
+    } else {
+      clinicaLogout?.();
+      toast({
+        title: "Logout realizado",
+        description: "Até logo!",
+      });
+      navigate("/clinica-login");
+    }
   };
 
   const handleMenuItemClick = () => {
@@ -93,7 +116,7 @@ export function AppSidebar() {
     { icon: Folder, label: 'Categorias', path: '/categorias' },
     //{ icon: Mail, label: 'Configuração de Emails', path: '/configuracao-emails' },
     { icon: Building, label: 'Perfil da Clínica', path: '/perfil-clinica' },
-    { icon: Settings, label: 'Configurações', path: '/configuracoes' },
+    { icon: Settings, label: 'Configurações', path: '/configuracoes-clinica' },
   ];
 
   const isActive = (path: string) => {
@@ -162,21 +185,61 @@ export function AppSidebar() {
               </SidebarMenuItem>
 
               {/* Outros itens do menu */}
-              {menuItems.map((item) => (
-                <SidebarMenuItem key={item.path}>
-                  <SidebarMenuButton asChild isActive={isActive(item.path)}>
-                    <Link 
-                      to={item.path} 
-                      className="flex items-center space-x-3"
-                      onClick={handleMenuItemClick}
-                    >
-                      <item.icon className="h-5 w-5" />
-                      <span>{item.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {(() => {
+                const settingsIndex = menuItems.findIndex((i) => i.label === 'Configurações');
+                const beforeSettings = settingsIndex >= 0 ? menuItems.slice(0, settingsIndex) : menuItems;
+                const afterSettings = settingsIndex >= 0 ? menuItems.slice(settingsIndex) : [];
 
+                return (
+                  <>
+                    {beforeSettings.map((item) => (
+                      <SidebarMenuItem key={item.path}>
+                        <SidebarMenuButton asChild isActive={isActive(item.path)}>
+                          <Link 
+                            to={item.path} 
+                            className="flex items-center space-x-3"
+                            onClick={handleMenuItemClick}
+                          >
+                            <item.icon className="h-5 w-5" />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+
+                    {/* Pagamentos acima de Configurações - somente para clínica */}
+                    {!isFuncionario && (
+                      <SidebarMenuItem key="/pagamentos">
+                        <SidebarMenuButton asChild isActive={isActive('/pagamentos')}>
+                          <Link 
+                            to="/pagamentos" 
+                            className="flex items-center space-x-3"
+                            onClick={handleMenuItemClick}
+                          >
+                            <CreditCard className="h-5 w-5" />
+                            <span>Pagamentos</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )}
+
+                    {afterSettings.map((item) => (
+                      <SidebarMenuItem key={item.path}>
+                        <SidebarMenuButton asChild isActive={isActive(item.path)}>
+                          <Link 
+                            to={item.path} 
+                            className="flex items-center space-x-3"
+                            onClick={handleMenuItemClick}
+                          >
+                            <item.icon className="h-5 w-5" />
+                            <span>{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </>
+                );
+              })()}
               {/* DESATIVADO: Prontuários - Temporariamente comentado */}
               {/* 
               <SidebarMenuItem>

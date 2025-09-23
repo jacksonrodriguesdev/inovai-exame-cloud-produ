@@ -17,21 +17,44 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "disponivel":
-        return "bg-green-100 text-green-800";
-      case "processando":
-        return "bg-yellow-100 text-yellow-800";
-      case "revisao":
-        return "bg-blue-100 text-blue-800";
+      case 'pendente':
+        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+      case 'em_andamento':
+        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+      case 'concluido':
+        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+      case 'cancelado':
+        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100';
       default:
-        return "bg-gray-100 text-gray-800";
+        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'pendente': return 'Pendente';
+      case 'em_andamento': return 'Em andamento';
+      case 'concluido': return 'Concluído';
+      case 'cancelado': return 'Cancelado';
+      default: return 'Indefinido';
+    }
+  };
+
+  // 🔥 Helper para converter "path" salvo no banco em URL pública do Supabase Storage
+  const getStorageUrl = (path: string) => {
+    const { data } = (supabase as any).storage.from("exames-arquivos").getPublicUrl(path);
+    return data.publicUrl;
+  };
+
+  // Se o laudo está salvo como path do Storage, gerar URL pública para visualização/download
+  const laudoPublicUrl = exame.laudo_url
+    ? (exame.laudo_url.startsWith('http') ? exame.laudo_url : getStorageUrl(exame.laudo_url))
+    : null;
+
   const handleDownloadLaudo = () => {
-    if (exame.laudo_url) {
+    if (laudoPublicUrl) {
       const link = document.createElement("a");
-      link.href = exame.laudo_url;
+      link.href = laudoPublicUrl;
       link.download = exame.laudo_nome || "laudo";
       link.target = "_blank";
       document.body.appendChild(link);
@@ -41,8 +64,8 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
   };
 
   const handleViewLaudo = () => {
-    if (exame.laudo_url) {
-      window.open(exame.laudo_url, "_blank");
+    if (laudoPublicUrl) {
+      window.open(laudoPublicUrl, "_blank");
     }
   };
 
@@ -58,12 +81,6 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
 
   const handleViewImage = (url: string) => {
     window.open(url, "_blank");
-  };
-
-  // 🔥 Helper para converter "path" salvo no banco em URL pública do Supabase Storage
-  const getStorageUrl = (path: string) => {
-    const { data } = (supabase as any).storage.from("exames-arquivos").getPublicUrl(path);
-    return data.publicUrl;
   };
 
   // Montagem de URLs das imagens/arquivos
@@ -83,7 +100,7 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
@@ -99,13 +116,13 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
                 <h3 className="font-semibold text-lg mb-2">{exame.tipo}</h3>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-gray-500" />
-                    <span className="text-sm text-gray-600">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">
                       {new Date(exame.data_exame).toLocaleDateString("pt-BR")}
                     </span>
                   </div>
                   <Badge className={getStatusColor(exame.status)}>
-                    {exame.status?.charAt(0).toUpperCase() + exame.status?.slice(1)}
+                    {getStatusLabel(exame.status)}
                   </Badge>
                 </div>
               </div>
@@ -114,16 +131,16 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
               {exame.pacientes && (
                 <div>
                   <h4 className="font-medium mb-2">Paciente:</h4>
-                  <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="bg-card border border-border rounded-lg p-3">
                     <p className="font-medium">{exame.pacientes.nome}</p>
-                    <p className="text-sm text-gray-600">CPF: {exame.pacientes.cpf}</p>
+                    <p className="text-sm text-muted-foreground">CPF: {exame.pacientes.cpf}</p>
                   </div>
                 </div>
               )}
               {exame.paciente_nome && (
                 <div>
                   <h4 className="font-medium mb-2">Paciente:</h4>
-                  <div className="bg-gray-50 rounded-lg p-3">
+                  <div className="bg-card border border-border rounded-lg p-3">
                     <p className="font-medium">{exame.paciente_nome}</p>
                   </div>
                 </div>
@@ -134,13 +151,13 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
             <div>
               <h4 className="font-medium mb-2">Laudo do Exame</h4>
               {exame.laudo_url ? (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="bg-card border border-border rounded-lg p-4">
                   <div className="flex items-center justify-between mb-3">
                     <div>
-                      <p className="font-medium text-blue-900">
+                      <p className="font-medium">
                         📄 {exame.laudo_nome || "Laudo do exame"}
                       </p>
-                      <p className="text-sm text-blue-700">Documento principal do exame</p>
+                      <p className="text-sm text-muted-foreground">Documento principal do exame</p>
                     </div>
                   </div>
 
@@ -156,9 +173,9 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
                   </div>
                 </div>
               ) : (
-                <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
-                  <FileText className="h-12 w-12 mx-auto text-gray-400 mb-2" />
-                  <p className="text-gray-500">Nenhum laudo anexado</p>
+                <div className="bg-muted border border-border rounded-lg p-4 text-center">
+                  <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-muted-foreground">Nenhum laudo anexado</p>
                 </div>
               )}
             </div>
@@ -177,7 +194,7 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
                   const nomeImagem = imagensNomes[index] || `Imagem ${index + 1}`;
 
                   return (
-                    <div key={index} className="border rounded-lg overflow-hidden bg-gray-50">
+                    <div key={index} className="border border-border rounded-lg overflow-hidden bg-card">
                       <div className="aspect-video relative">
                         <img
                           src={url}
@@ -189,7 +206,7 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
                             const parent = e.currentTarget.parentElement;
                             if (parent) {
                               parent.innerHTML =
-                                '<div class="w-full h-full bg-gray-200 flex items-center justify-center"><span class="text-gray-500">Erro ao carregar imagem</span></div>';
+                                '<div class="w-full h-full flex items-center justify-center bg-muted"><span class="text-muted-foreground text-sm">Erro ao carregar imagem</span></div>';
                             }
                           }}
                         />
@@ -223,9 +240,9 @@ const ExameViewModal = ({ isOpen, onClose, exame }: ExameViewModalProps) => {
                 })}
               </div>
             ) : (
-              <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
-                <ImageIcon className="h-12 w-12 mx-auto text-gray-400 mb-2" />
-                <p className="text-gray-500">Nenhuma imagem anexada</p>
+              <div className="bg-muted border border-border rounded-lg p-8 text-center">
+                <ImageIcon className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
+                <p className="text-muted-foreground">Nenhuma imagem anexada</p>
               </div>
             )}
           </div>
